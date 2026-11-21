@@ -1,0 +1,53 @@
+# Virtual environments & local artifacts
+.venv/
+venv/
+fig_env/
+.env
+.env.*
+*.local
+*.json
+
+# Python & OS
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store
+
+# Raw & derived medical imaging data (NEVER commit)
+data/
+datasets/
+raw/
+processed/
+derived/
+*.dcm
+*.nii
+*.nii.gz
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.h5
+*.hdf5
+*.parquet
+*.npy
+*.npz
+*.csv
+*.tsv
+
+# Model weights / checkpoints (unless intentionally tracked via Git LFS)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+
+# Data, Checkpoints, and Outputs
+checkpoints/
+results/*
+!results/findings_matrix.csv 
+!results/cross_run_consistency.md 
+*.tfrecord
+images/
+Data_Entry_2017.csv
+

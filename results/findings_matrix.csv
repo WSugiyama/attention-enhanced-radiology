@@ -1,0 +1,15 @@
+Pathology Type,Disease Label,Baseline AUROC,Attention AUROC,Delta,Change
+Global/Large,Atelectasis,0.6806,0.7087,0.0281,Modest improvement
+Global/Large,Cardiomegaly,0.6647,0.7356,0.0709,Notable improvement
+Global/Large,Effusion,0.7427,0.7657,0.023,Modest improvement
+Global/Large,Infiltration,0.5721,0.5865,0.0144,Modest improvement
+Local/Small,Mass,0.5899,0.6587,0.0688,Notable improvement
+Local/Small,Nodule,0.4768,0.5059,0.0291,Modest improvement
+Local/Small,Pneumonia,0.578,0.6547,0.0767,Notable improvement
+Local/Small,Pneumothorax,0.6534,0.6095,-0.0439,Modest regression
+Global/Large,Consolidation,0.4792,0.5069,0.0277,Modest improvement
+Global/Large,Edema,0.7686,0.8751,0.1064,Notable improvement
+Global/Large,Emphysema,0.563,0.5443,-0.0187,Modest regression
+Local/Small,Fibrosis,0.6627,0.5328,-0.1298,Notable regression
+Local/Small,Pleural_Thickening,0.5831,0.6053,0.0222,Modest improvement
+Local/Small,Hernia,0.7992,0.8079,0.0087,Negligible change
