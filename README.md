@@ -103,3 +103,16 @@ Woo, S., Park, J., Lee, J.-Y., & Kweon, I. S. (2018). CBAM: Convolutional block 
 Wang, Y., Bao, C., Wang, Z., Shi, Y., & Yang, J. (2026). CR-MSNet: A dual-branch multi-scale attention network for multi-label chest X-ray classification. *Scientific Reports*, 16(1), 44591. https://doi.org/10.1038/s41598-026-44591-5
 
 Falcao, A. M. C., & Cordeiro, F. R. (2026). Does machine unlearning preserve clinical safety? A risk analysis for medical image classification [Preprint]. arXiv. https://doi.org/10.48550/arXiv.2604.23854
+
+
+## Research & Non-Clinical Use Disclaimer
+
+This repository is strictly a **research and experimentation codebase** for exploring spatial attention mechanisms on chest X-ray classification benchmarks. It is **not a medical device**, has not undergone clinical validation or regulatory review, and must **not** be used for clinical diagnosis, prognosis, triage, or patient care.
+
+## Licensing & Artifact Scope
+
+- **Code (`src/`, `scripts/`):** Licensed under the [Apache License 2.0](LICENSE).
+- **Documentation & result reports (`README.md`, `results/`):** Covered under the [Apache License 2.0](LICENSE) (unless otherwise noted; third-party papers/links retain their respective copyrights).
+- **Dataset & derived TFRecords:** Not included in this repository. Access to **NIH ChestX-ray14** (`Data_Entry_2017.csv` and images) is governed by the dataset provider's terms, and TFRecords are generated locally via `scripts/prepare_data.py`.
+- **Model weights:** Trained ablation weights are not included in this repository; external pretrained backbone weights remain subject to their respective provider licenses.
+
