@@ -1,6 +1,6 @@
 # Attention-Enhanced Radiology: Does Spatial Attention Rescue Localized Findings from Global Average Pooling?
 
-A controlled ablation study comparing a standard DenseNet121 chest X-ray classifier against the same backbone augmented with a custom multi-scale spatial attention (MSSA) block, on the NIH ChestX-ray14 multi-label pathology classification task — run six times at 128×128 resolution and once at 224×224 to separate real architectural effect from run-to-run noise.
+A controlled ablation study comparing a standard DenseNet121 chest X-ray classifier against the same backbone augmented with a custom multi-scale spatial attention (MSSA) block, on the NIH ChestX-ray14 multi-label pathology classification task — run six times at 128×128 resolution and across 224×224 cohort-seed splits to separate real architectural effect from run-to-run and split-to-split noise.
 
 **This is an ablation study, not a finished model**, and I've kept it that way on purpose. The headline result is real but narrower than a single run would suggest: attention reliably helps about 8 of 14 pathologies (most reliably Edema and Pneumonia), shows no consistent effect on 4, and produces unusable signal on the rarest class regardless of architecture. That pattern — and being able to say which parts of it are trustworthy — is the actual finding.
 
@@ -26,7 +26,7 @@ See [`src/models.py`](src/models.py) for the implementation. The attention block
 ## Data & training setup
 
 - **Cohort:** patient-grouped 10,000-image NIH ChestX-ray14 sample — 8,076 train images (2,285 patients) / 1,024 val images (286 patients) / 900 test images (286 patients). Splits are computed at the patient level and verified to have zero patient overlap, so no patient's images appear in more than one split.
-- **Class imbalance:** severe and uneven across the 14 pathologies — the test set has as few as 2 positive Hernia cases and 10 positive Pneumonia cases, versus 123 for Infiltration. This directly limits how much any single metric on the rare classes should be trusted (see Cross-run consistency below).
+- **Class imbalance:** severe and uneven across the 14 pathologies and varies by split seed — the 128×128 reference split had as few as 2 positive Hernia cases and 10 positive Pneumonia cases (versus 123 for Infiltration), while the 224×224 test splits had 1 Hernia / 9 Pneumonia / 155 Infiltration (`findings_matrix_seed42.csv`) and 0 Hernia / 9 Pneumonia / 166 Infiltration (`data123_findings_seed42.csv`). Low positive counts widen patient-level bootstrap confidence intervals and limit how much any single-split rare-class metric should be trusted.
 - **Loss:** multi-label focal loss (γ=3.0, α=0.25) in place of binary cross-entropy, to push the network toward hard/minority-class examples instead of majority-class suppression.
 - **Optimizer:** AdamW, lr=5e-5, weight_decay=1e-4, with `ReduceLROnPlateau` and early stopping on validation AUROC.
 - **Backbone:** frozen (not fine-tuned) — isolates the effect of the attention block, though it's also a real capacity constraint (see "what I'd change next").
@@ -34,7 +34,7 @@ See [`src/models.py`](src/models.py) for the implementation. The attention block
 
 ## Results
 
-Three separate result files, because a single table overstates what any one run tells you:
+Key result files, because a single table overstates what any one run tells you:
 
 1. **[`results/cross_run_consistency.md`](results/cross_run_consistency.md) — start here.** Aggregates six 128×128 runs to separate real architectural effect from run-to-run noise. This is the most trustworthy summary in the repo.
 2. **[`results/findings_matrix.md`](results/findings_matrix.md)** — one representative 128×128 run's per-class AUROC, with notes on where it agrees/disagrees with the cross-run pattern.
