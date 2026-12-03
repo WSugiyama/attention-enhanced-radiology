@@ -36,7 +36,7 @@ PATHOLOGY_SCALE = {
     "Pleural_Thickening": "Local/Small", "Hernia": "Local/Small",
 }
 
-IMAGE_SIZE = 224  # Set to match whatever resized dataset variant you're using.
+IMAGE_SIZE = 224  # Set to match whatever resized dataset variant being used.
 
 
 def build_patient_grouped_cohort(metadata_csv: str, target_total: int = 10_000, seed: int = 42) -> pd.DataFrame:
@@ -146,6 +146,24 @@ def _parse_tfrecord(example_proto, image_size: int = IMAGE_SIZE):
 
     return image, example["labels"]
 
+def _parse_tfrecord_with_patient(example_proto, image_size: int = IMAGE_SIZE):
+    feature_description = {
+        "image_raw": tf.io.FixedLenFeature([], tf.string),
+        "labels": tf.io.FixedLenFeature([len(PATHOLOGIES)], tf.float32),
+        "patient_id": tf.io.FixedLenFeature([], tf.string),
+    }
+    example = tf.io.parse_single_example(example_proto, feature_description)
+
+    image = tf.io.decode_image(example["image_raw"], channels=3, expand_animations=False)
+    image = tf.image.resize(image, [image_size, image_size])
+    image = tf.cast(image, tf.float32) / 255.0
+
+    mean = tf.constant([0.485, 0.456, 0.406], dtype=tf.float32)
+    std = tf.constant([0.229, 0.224, 0.225], dtype=tf.float32)
+    image = (image - mean) / std
+
+    return image, example["labels"], example["patient_id"]
+
 
 def get_tfrecord_dataset(
     filepath: str,
@@ -153,21 +171,21 @@ def get_tfrecord_dataset(
     is_training: bool = True,
     total_epochs: int = 25,
     image_size: int = IMAGE_SIZE,
+    seed: int | None = None,
+    include_patient_id: bool = False,
 ) -> tf.data.Dataset:
-    """Builds a batched, prefetched tf.data.Dataset from a TFRecord file.
-
-    Note: `repeat(total_epochs)` combined with `steps_per_epoch` in `model.fit`
-    is a deliberate choice for TPU/Colab-style throughput, not a typo.
-    """
     dataset = tf.data.TFRecordDataset(filepath)
+    parse_fn = _parse_tfrecord_with_patient if include_patient_id else _parse_tfrecord
     dataset = dataset.map(
-        lambda ex: _parse_tfrecord(ex, image_size), num_parallel_calls=tf.data.AUTOTUNE
+        lambda ex: parse_fn(ex, image_size), num_parallel_calls=tf.data.AUTOTUNE
     )
 
     if is_training:
-        dataset = dataset.shuffle(buffer_size=1024)
+        dataset = dataset.shuffle(buffer_size=1024, seed=seed, reshuffle_each_iteration=True)
         dataset = dataset.repeat(total_epochs)
 
     dataset = dataset.batch(batch_size, drop_remainder=is_training)
     dataset = dataset.prefetch(tf.data.AUTOTUNE)
     return dataset
+
+

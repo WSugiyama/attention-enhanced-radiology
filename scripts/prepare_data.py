@@ -12,6 +12,7 @@ See README.md for where to obtain Data_Entry_2017.csv and the image files.
 """
 
 import argparse
+import json
 import os
 
 from src.data_pipeline import (
@@ -43,6 +44,12 @@ def main():
     write_tfrecords(test_df, args.image_dir, os.path.join(args.output_dir, "test_10k.tfrecord"), PATHOLOGIES)
 
     print(f"\nTrain set size (needed for --train-len when running training): {len(train_df)}")
+
+    test_pos_counts = {p: int(test_df[p].sum()) for p in PATHOLOGIES}
+    counts_path = os.path.join(args.output_dir, "test_positive_counts.json")
+    with open(counts_path, "w", encoding="utf-8") as f:
+        json.dump(test_pos_counts, f, indent=2)
+    print(f"Saved test positive counts to {counts_path}")
 
 
 if __name__ == "__main__":

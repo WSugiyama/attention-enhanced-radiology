@@ -43,12 +43,21 @@ Three separate result files, because a single table overstates what any one run 
 
 **Summary:** Edema improved in 6/6 runs (+0.11 average) and Pneumonia in 5/6 (+0.14 average, also the largest single-run gains observed) — the two most trustworthy positive results. Nodule, Mass, Pleural_Thickening, Fibrosis, Infiltration, and Atelectasis also improved in 5/6 runs, with smaller/more variable magnitude. Effusion, Consolidation, Emphysema, and Pneumothorax showed no reliable direction — roughly half the runs improved, half regressed, by comparable margins. Hernia's numbers (2 positive test examples) swung from -0.09 to +0.20 across runs and shouldn't be read as signal either way.
 
+### 224×224 Cohort-Seed & Patient-Bootstrap Runs (`--seed 42`, 1,000 bootstraps)
+
+Running the 224×224 pipeline across patient-grouped cohort splits (`prepare_data.py --seed N --output-dir data_seedN`) with `test_positive_counts.json` and 1,000 patient-level bootstrap replicates (resampling test patients with replacement rather than individual images) reinforces the main takeaway from the 128×128 runs: **attention helps several classes, but specific winners and magnitudes shift with the data split, and wide confidence intervals warn against over-reading small-sample classes.**
+
+- **Strongest repeated gains on the 224×224 runs shown:** **Atelectasis** improved in both runs (`+0.1296` on the earlier 224×224 run, 102 test positives; `+0.0853`, 95% CI `[0.0269, 0.1493]` on `data_seed123`, 114 test positives) as did **Effusion** (`+0.0734`, 96 positives; `+0.0506`, 95% CI `[0.0094, 0.0931]`, 128 positives). **Infiltration** saw a notable gain on `data_seed123` (`0.5230 -> 0.6222`, `Δ = +0.0992`, 95% CI `[0.0320, 0.1581]`, 166 positives) compared to `+0.0167` (155 positives) on the earlier 224×224 run.
+- **Split sensitivity & wide uncertainty:** Classes such as **Edema** (`+0.0962` on the earlier 224×224 run vs. `-0.0113`, 95% CI `[-0.0773, 0.0613]` on `data_seed123`), **Consolidation** (`+0.0747` vs. `-0.0181`, 95% CI `[-0.0879, 0.0498]`), and focal lesions (**Mass**, **Nodule**) vary across splits and have 95% CIs that cross zero.
+- **Rare-class fragility (`Hernia`):** In `data_seed123`, the test split contained **0** positive `Hernia` cases (vs. **1** in the earlier 224×224 test split), highlighting why rare pathologies in a 10k sample require larger cohorts or multi-split reporting rather than single-split point deltas.
+
+
 ## What I'd change next
 
 1. **Unfreeze the last DenseNet block** and fine-tune at a lower learning rate. A frozen backbone limits how much the domain gap (ImageNet → radiographs) can close, and several of the "mixed/unstable" classes above may stabilize with a backbone that can actually adapt.
 2. **More data for the rare classes.** Hernia (2 test positives), Pneumonia (10), and Fibrosis (15) are all too sparse in this 10k-image cohort to draw reliable conclusions; ChestX-ray14 has ~112k images total.
 3. **Root-cause the confusion-matrix discrepancy.** The per-class confusion matrices generated during this project don't match the recall numbers in `clinical_metrics.md` at the same thresholds — likely a stale-weights or dataset-ordering bug in the confusion-matrix code path, not yet fixed. Flagged explicitly in `results/clinical_metrics.md` rather than published inconsistently.
-4. **Fixed seeds, logged run IDs, and checkpoint provenance for every result.** The six 128×128 runs used in the cross-run analysis weren't originally designed as a controlled seed sweep, so some of the run-to-run variance may be config drift rather than pure initialization noise — and without a run/checkpoint identifier attached to each results table, it turned out to be impossible to later confirm whether two tables (an AUROC table and a threshold-tuning table, both dated the same day) came from the same trained model. That ambiguity is exactly the kind of thing a run-tracking tool (e.g. MLflow/W&B) or even just naming checkpoints by run ID would have prevented.
+4. **Seed-tagged checkpoints and run tracking across data splits.** `--seed`, `--seeds`, `--data-dir`, `test_positive_counts.json`, and patient-level bootstrap 95% CIs (`results/bootstrap_ci*.csv`) are now wired into the training/evaluation scripts so per-seed CSVs don't overwrite each other. Next steps here are saving seed-specific `.keras` checkpoints (so each seed keeps its best weights rather than overwriting `./checkpoints/best_densenet_*.keras`), completing multi-seed sweeps across all `data_seedN` folders, and logging run IDs/configs to prevent table-to-model ambiguity.
 5. **Real-time inference constraint.** If this model were deployed for ED triage rather than nightly batch scoring, sub-200ms per-image latency would be a hard requirement — worth benchmarking the attention block's inference-time overhead specifically, since self-attention scales quadratically with token count and that's a cost the baseline doesn't pay.
 
 ## Repo structure
@@ -62,30 +71,48 @@ src/
   train.py            # controlled experiment runner
   evaluate.py         # AUROC, F2-threshold optimization, confusion matrices
 scripts/
-  prepare_data.py     # builds the cohort + writes TFRecords from raw images
-  run_experiment.py   # trains both models and produces the findings matrix
+  prepare_data.py     # builds patient-grouped cohort (--seed, --output-dir) + writes TFRecords & test_positive_counts.json
+  run_experiment.py   # trains both models (--data-dir, --seed / --seeds, --n-bootstraps) and writes findings + bootstrap CI CSVs
 results/
-  cross_run_consistency.md  # the main result — aggregated across 6 runs
-  findings_matrix.md        # one representative run's AUROC table
+  cross_run_consistency.md  # the main 128x128 result — aggregated across 6 runs
+  findings_matrix.md        # one representative 128x128 run's AUROC table
   clinical_metrics.md       # F2-optimized threshold recall for that run
   resolution_ablation.md    # 128x128 vs 224x224 comparison
+  findings_matrix_seed*.csv # per-seed AUROC matrices and test positive counts
+  bootstrap_ci_seed*.csv    # per-seed patient-level bootstrap 95% CIs
+  cross_run_summary.csv     # multi-seed aggregate delta summary when running --seeds
 ```
 
 ## Running it
 
 **1. Get the data.** Download `Data_Entry_2017.csv` and the chest X-ray images from the [NIH ChestX-ray14 dataset](https://nihcc.app.box.com/v/ChestXray-NIHCC) (also mirrored on Kaggle).
 
-**2. Prepare TFRecords:**
+**2. Prepare TFRecords (single cohort or separate `data_seedN` folders):**
 ```bash
 python -m scripts.prepare_data \
     --metadata Data_Entry_2017.csv \
     --image-dir /path/to/images \
-    --output-dir .
+    --output-dir data_seed42 \
+    --seed 42
 ```
 
-**3. Run the experiment:**
+**3. Run the experiment (single seed or multi-seed sweep on a cohort directory):**
 ```bash
-python -m scripts.run_experiment --train-len <N>   # N printed by prepare_data.py
+# Single seed on a prepared cohort directory (prints Train set size during prepare_data.py)
+python -m scripts.run_experiment \
+    --data-dir data_seed42 \
+    --train-len <N> \
+    --seed 42 \
+    --n-bootstraps 1000 \
+    --output-csv results/data42_findings.csv \
+    --ci-csv results/data42_bootstrap_ci.csv
+
+# Multi-seed sweep writing one CSV per seed plus an aggregate summary CSV
+python -m scripts.run_experiment \
+    --data-dir data_seed42 \
+    --train-len <N> \
+    --seeds 0 1 2 3 4 5 \
+    --n-bootstraps 1000
 ```
 
 See `requirements.txt` for dependencies.
